@@ -84,7 +84,7 @@ defmodule Anubis.SSE do
           })
 
           Process.sleep(backoff)
-          loop_sse_stream(req, ref, dest, opts, attempt + 1)
+          loop_sse_stream(req, ref, dest, opts, 1)
 
         {:error, exc, _acc} ->
           Anubis.Logging.transport_event(
