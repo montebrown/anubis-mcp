@@ -13,6 +13,7 @@ defmodule Anubis.Client.State do
           capabilities: map(),
           server_capabilities: map() | nil,
           server_info: map() | nil,
+          server_instructions: String.t() | nil,
           protocol_version: String.t(),
           timeout: pos_integer(),
           transport: map(),
@@ -29,6 +30,7 @@ defmodule Anubis.Client.State do
     :capabilities,
     :server_capabilities,
     :server_info,
+    :server_instructions,
     :timeout,
     :protocol_version,
     :transport,
@@ -316,6 +318,25 @@ defmodule Anubis.Client.State do
   end
 
   @doc """
+  Updates the server instructions after initialization.
+
+  ## Parameters
+
+    * `state` - The current client state
+    * `server_instructions` - The instructions string received from initialization, if any
+
+  ## Examples
+
+      iex> updated_state = Anubis.Client.State.update_server_instructions(state, "Call search before fetch.")
+      iex> updated_state.server_instructions
+      "Call search before fetch."
+  """
+  @spec update_server_instructions(t(), String.t() | nil) :: t()
+  def update_server_instructions(state, server_instructions) do
+    %{state | server_instructions: server_instructions}
+  end
+
+  @doc """
   Returns a list of all pending requests.
 
   ## Parameters
@@ -367,6 +388,23 @@ defmodule Anubis.Client.State do
   @spec get_server_info(t()) :: map() | nil
   def get_server_info(state) do
     state.server_info
+  end
+
+  @doc """
+  Gets the server instructions.
+
+  ## Parameters
+
+    * `state` - The current client state
+
+  ## Examples
+
+      iex> Anubis.Client.State.get_server_instructions(state)
+      "Call search before fetch."
+  """
+  @spec get_server_instructions(t()) :: String.t() | nil
+  def get_server_instructions(state) do
+    state.server_instructions
   end
 
   @doc """
@@ -616,7 +654,8 @@ defmodule Anubis.Client.State do
   defp valid_capability?(_capabilities, ["initialize"]), do: true
   defp valid_capability?(_capabilities, ["roots", "list"]), do: true
 
-  defp valid_capability?(capabilities, ["resources", sub]) when sub in ~w(subscribe unsubscribe) do
+  defp valid_capability?(capabilities, ["resources", sub])
+       when sub in ~w(subscribe unsubscribe) do
     if resources = Map.get(capabilities, "resources") do
       valid_capability?(resources, [sub, nil])
     end

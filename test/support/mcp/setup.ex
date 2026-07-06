@@ -67,6 +67,12 @@ defmodule Anubis.MCP.Setup do
         server_capabilities
       )
 
+    response =
+      case opts[:instructions] do
+        nil -> response
+        instructions -> put_in(response, ["result", "instructions"], instructions)
+      end
+
     send_response(client, response)
 
     Process.sleep(50)
@@ -116,7 +122,9 @@ defmodule Anubis.MCP.Setup do
     transport = start_supervised!(StubTransport)
 
     # Start session supervisor
-    start_supervised!({Anubis.Server.Session.Supervisor, server: StubServer, registry: Anubis.Server.Registry})
+    start_supervised!(
+      {Anubis.Server.Session.Supervisor, server: StubServer, registry: Anubis.Server.Registry}
+    )
 
     server_opts = [
       module: StubServer,

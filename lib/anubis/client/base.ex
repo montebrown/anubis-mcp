@@ -36,7 +36,9 @@ defmodule Anubis.Client.Base do
     - The return value is ignored
   """
   @type progress_callback ::
-          (progress_token :: String.t() | integer(), progress :: number(), total :: number() | nil ->
+          (progress_token :: String.t() | integer(),
+           progress :: number(),
+           total :: number() | nil ->
              any())
 
   @typedoc """
@@ -407,6 +409,18 @@ defmodule Anubis.Client.Base do
   end
 
   @doc """
+  Gets the server's instructions as reported during initialization.
+
+  Returns `nil` if the client has not been initialized yet or the server
+  did not provide instructions.
+  """
+  @spec get_server_instructions(t, opts :: Keyword.t()) :: String.t() | nil
+  def get_server_instructions(client, opts \\ []) do
+    timeout = opts[:timeout] || to_timeout(second: 5)
+    GenServer.call(client, :get_server_instructions, timeout)
+  end
+
+  @doc """
   Sets the minimum log level for the server to send log messages.
 
   ## Parameters
@@ -417,7 +431,8 @@ defmodule Anubis.Client.Base do
   Returns {:ok, result} if successful, {:error, reason} otherwise.
   """
   @spec set_log_level(t, String.t()) :: {:ok, Response.t()} | {:error, Error.t()}
-  def set_log_level(client, level) when level in ~w(debug info notice warning error critical alert emergency) do
+  def set_log_level(client, level)
+      when level in ~w(debug info notice warning error critical alert emergency) do
     operation =
       Operation.new(%{
         method: "logging/setLevel",
@@ -858,6 +873,10 @@ defmodule Anubis.Client.Base do
     {:reply, State.get_server_info(state), state}
   end
 
+  def handle_call(:get_server_instructions, _from, state) do
+    {:reply, State.get_server_instructions(state), state}
+  end
+
   def handle_call({:register_log_callback, callback}, _from, state) do
     {:reply, :ok, State.set_log_callback(state, callback)}
   end
@@ -1221,18 +1240,23 @@ defmodule Anubis.Client.Base do
     )
   end
 
-  defp handle_success_response(%{"id" => id, "result" => %{"serverInfo" => _} = result}, id, state) do
+  defp handle_success_response(
+         %{"id" => id, "result" => %{"serverInfo" => _} = result},
+         id,
+         state
+       ) do
     case State.remove_request(state, id) do
       {nil, state} ->
         state
 
       {_request, state} ->
         state =
-          State.update_server_info(
-            state,
+          state
+          |> State.update_server_info(
             result["capabilities"],
             result["serverInfo"]
           )
+          |> State.update_server_instructions(result["instructions"])
 
         Logging.client_event("initialized", %{
           server_info: result["serverInfo"],
@@ -1346,7 +1370,10 @@ defmodule Anubis.Client.Base do
     handle_cancelled_notification(notification, state)
   end
 
-  defp handle_notification(%{"method" => "notifications/resources/list_changed"} = notification, state) do
+  defp handle_notification(
+         %{"method" => "notifications/resources/list_changed"} = notification,
+         state
+       ) do
     handle_resources_list_changed_notification(notification, state)
   end
 
@@ -1354,11 +1381,17 @@ defmodule Anubis.Client.Base do
     handle_resource_updated_notification(notification, state)
   end
 
-  defp handle_notification(%{"method" => "notifications/prompts/list_changed"} = notification, state) do
+  defp handle_notification(
+         %{"method" => "notifications/prompts/list_changed"} = notification,
+         state
+       ) do
     handle_prompts_list_changed_notification(notification, state)
   end
 
-  defp handle_notification(%{"method" => "notifications/tools/list_changed"} = notification, state) do
+  defp handle_notification(
+         %{"method" => "notifications/tools/list_changed"} = notification,
+         state
+       ) do
     handle_tools_list_changed_notification(notification, state)
   end
 
@@ -1424,7 +1457,9 @@ defmodule Anubis.Client.Base do
         _ -> :info
       end
 
-    Logging.client_event("server_log", %{level: level, data: data, logger: logger}, level: elixir_level)
+    Logging.client_event("server_log", %{level: level, data: data, logger: logger},
+      level: elixir_level
+    )
   end
 
   defp handle_resources_list_changed_notification(_notification, state) do

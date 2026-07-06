@@ -218,6 +218,16 @@ defmodule Anubis.Client.StateTest do
     end
   end
 
+  describe "update_server_instructions/2" do
+    test "updates the server instructions" do
+      state = new_test_state()
+
+      updated_state = State.update_server_instructions(state, "Call search before fetch.")
+
+      assert updated_state.server_instructions == "Call search before fetch."
+    end
+  end
+
   describe "list_pending_requests/1" do
     test "returns a list of pending requests" do
       state = new_test_state()
@@ -258,6 +268,17 @@ defmodule Anubis.Client.StateTest do
       state = %{state | server_info: server_info}
 
       assert State.get_server_info(state) == server_info
+    end
+
+    test "get_server_instructions/1 returns the server instructions" do
+      state = new_test_state()
+      state = %{state | server_instructions: "Call search before fetch."}
+
+      assert State.get_server_instructions(state) == "Call search before fetch."
+    end
+
+    test "get_server_instructions/1 returns nil before initialization" do
+      assert State.get_server_instructions(new_test_state()) == nil
     end
   end
 

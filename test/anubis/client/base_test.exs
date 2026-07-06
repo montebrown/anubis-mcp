@@ -491,6 +491,28 @@ defmodule Anubis.Client.BaseTest do
 
       assert server_info == %{"name" => "TestServer", "version" => "1.0.0"}
     end
+
+    test "get_server_instructions returns nil when the server sent none", %{client: client} do
+      assert Anubis.Client.Base.get_server_instructions(client) == nil
+    end
+  end
+
+  describe "server instructions" do
+    test "get_server_instructions returns the instructions from initialization" do
+      client =
+        start_supervised!(
+          {Anubis.Client.Base,
+           transport: [layer: Anubis.MockTransport, name: MockTransport],
+           client_info: %{"name" => "TestClient", "version" => "1.0.0"},
+           capabilities: %{}},
+          restart: :temporary
+        )
+
+      allow(Anubis.MockTransport, self(), client)
+      initialize_client(client, instructions: "Call search before fetch.")
+
+      assert Anubis.Client.Base.get_server_instructions(client) == "Call search before fetch."
+    end
   end
 
   describe "progress tracking" do
