@@ -166,6 +166,30 @@ defmodule Anubis.SSE.ParserTest do
       assert b.data == "b"
     end
 
+    test "gives the same events as parsing the whole stream, wherever it is split" do
+      stream =
+        "data: one\r\n\r\nevent: custom\r\ndata: two\n\n\n\n: comment\n\nid: 3\ndata: three\r\n\n" <>
+          "data: four\n\r\ndata: five\r\n\r\n"
+
+      whole = Parser.run(stream)
+
+      for first_cut <- 0..byte_size(stream), second_cut <- first_cut..byte_size(stream) do
+        pieces = [
+          binary_part(stream, 0, first_cut),
+          binary_part(stream, first_cut, second_cut - first_cut),
+          binary_part(stream, second_cut, byte_size(stream) - second_cut)
+        ]
+
+        {events, rest} =
+          Enum.reduce(pieces, {[], ""}, fn piece, {events, buffer} ->
+            {new_events, rest} = Parser.run(buffer, piece)
+            {events ++ new_events, rest}
+          end)
+
+        assert {events, rest} == {whole, ""}, "split at #{first_cut} and #{second_cut}"
+      end
+    end
+
     test "returns complete events and keeps a trailing partial event" do
       piece = "data: one\n\nevent: message\ndata: two\n\ndata: {\"par"
 

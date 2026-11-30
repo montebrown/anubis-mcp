@@ -24,17 +24,26 @@ defmodule Anubis.SSE.Parser do
   the next piece.
   """
   def run(buffer, data) when is_binary(buffer) and is_binary(data) do
-    {complete_blocks, [rest]} =
-      ~r/\r?\n\r?\n/
-      |> Regex.split(buffer <> data)
-      |> Enum.split(-1)
+    # Searches only the new piece, and returns `text` itself as the leftover so
+    # the next `<>` appends to it in place: a large event then costs time in
+    # proportion to its size, not its size squared. Regex is not used because
+    # passing `text` to it makes the next `<>` copy it. Every separator
+    # (\r?\n\r?\n) ends in "\n\n" or "\n\r\n" and the buffer holds neither, so a
+    # separator that ends in `data` starts at most 2 bytes before it.
+    text = buffer <> data
+    search_from = max(byte_size(buffer) - 2, 0)
+    scope = {search_from, byte_size(text) - search_from}
 
-    events =
-      complete_blocks
-      |> Enum.map(&parse_event/1)
-      |> Enum.reject(&(&1.data == ""))
+    case :binary.matches(text, ["\n\n", "\n\r\n"], scope: scope) do
+      [] ->
+        {[], text}
 
-    {events, rest}
+      separator_ends ->
+        {start, length} = List.last(separator_ends)
+        complete_size = start + length
+
+        {run(binary_part(text, 0, complete_size)), binary_part(text, complete_size, byte_size(text) - complete_size)}
+    end
   end
 
   defp parse_event(event_block) do
