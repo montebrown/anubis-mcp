@@ -122,9 +122,7 @@ defmodule Anubis.MCP.Setup do
     transport = start_supervised!(StubTransport)
 
     # Start session supervisor
-    start_supervised!(
-      {Anubis.Server.Session.Supervisor, server: StubServer, registry: Anubis.Server.Registry}
-    )
+    start_supervised!({Anubis.Server.Session.Supervisor, server: StubServer, registry: Anubis.Server.Registry})
 
     server_opts = [
       module: StubServer,

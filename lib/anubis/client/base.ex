@@ -36,9 +36,7 @@ defmodule Anubis.Client.Base do
     - The return value is ignored
   """
   @type progress_callback ::
-          (progress_token :: String.t() | integer(),
-           progress :: number(),
-           total :: number() | nil ->
+          (progress_token :: String.t() | integer(), progress :: number(), total :: number() | nil ->
              any())
 
   @typedoc """
@@ -431,8 +429,7 @@ defmodule Anubis.Client.Base do
   Returns {:ok, result} if successful, {:error, reason} otherwise.
   """
   @spec set_log_level(t, String.t()) :: {:ok, Response.t()} | {:error, Error.t()}
-  def set_log_level(client, level)
-      when level in ~w(debug info notice warning error critical alert emergency) do
+  def set_log_level(client, level) when level in ~w(debug info notice warning error critical alert emergency) do
     operation =
       Operation.new(%{
         method: "logging/setLevel",
@@ -1240,11 +1237,7 @@ defmodule Anubis.Client.Base do
     )
   end
 
-  defp handle_success_response(
-         %{"id" => id, "result" => %{"serverInfo" => _} = result},
-         id,
-         state
-       ) do
+  defp handle_success_response(%{"id" => id, "result" => %{"serverInfo" => _} = result}, id, state) do
     case State.remove_request(state, id) do
       {nil, state} ->
         state
@@ -1370,10 +1363,7 @@ defmodule Anubis.Client.Base do
     handle_cancelled_notification(notification, state)
   end
 
-  defp handle_notification(
-         %{"method" => "notifications/resources/list_changed"} = notification,
-         state
-       ) do
+  defp handle_notification(%{"method" => "notifications/resources/list_changed"} = notification, state) do
     handle_resources_list_changed_notification(notification, state)
   end
 
@@ -1381,17 +1371,11 @@ defmodule Anubis.Client.Base do
     handle_resource_updated_notification(notification, state)
   end
 
-  defp handle_notification(
-         %{"method" => "notifications/prompts/list_changed"} = notification,
-         state
-       ) do
+  defp handle_notification(%{"method" => "notifications/prompts/list_changed"} = notification, state) do
     handle_prompts_list_changed_notification(notification, state)
   end
 
-  defp handle_notification(
-         %{"method" => "notifications/tools/list_changed"} = notification,
-         state
-       ) do
+  defp handle_notification(%{"method" => "notifications/tools/list_changed"} = notification, state) do
     handle_tools_list_changed_notification(notification, state)
   end
 
@@ -1457,9 +1441,7 @@ defmodule Anubis.Client.Base do
         _ -> :info
       end
 
-    Logging.client_event("server_log", %{level: level, data: data, logger: logger},
-      level: elixir_level
-    )
+    Logging.client_event("server_log", %{level: level, data: data, logger: logger}, level: elixir_level)
   end
 
   defp handle_resources_list_changed_notification(_notification, state) do
