@@ -48,7 +48,7 @@ defmodule Anubis.SSE do
       task = spawn_stream_task(req, ref, opts)
 
       Stream.resource(
-        fn -> {ref, task} end,
+        fn -> {ref, task, ""} end,
         &process_task_stream/1,
         &shutdown_task/1
       )
@@ -126,14 +126,17 @@ defmodule Anubis.SSE do
     {:cont, acc}
   end
 
-  defp process_task_stream({ref, _task} = state) do
+  defp process_task_stream({ref, task, buffer} = state) do
     receive do
       {:chunk, {:data, data}, ^ref} ->
-        {Parser.run(data), state}
+        {events, rest} = Parser.run(buffer, data)
+        {events, {ref, task, rest}}
 
       {:chunk, {:status, status}, ^ref} ->
         Anubis.Logging.transport_event("sse_status", status)
-        {[], state}
+        # Each connection attempt starts with a status, so drop any partial
+        # event left behind by the previous connection.
+        {[], {ref, task, ""}}
 
       {:chunk, {:headers, headers}, ^ref} ->
         Anubis.Logging.transport_event("sse_headers", headers)
@@ -149,5 +152,5 @@ defmodule Anubis.SSE do
     end
   end
 
-  defp shutdown_task({_ref, task}), do: Task.shutdown(task)
+  defp shutdown_task({_ref, task, _buffer}), do: Task.shutdown(task)
 end

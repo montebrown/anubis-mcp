@@ -16,6 +16,27 @@ defmodule Anubis.SSE.Parser do
     |> Enum.reject(&(&1.data == ""))
   end
 
+  @doc """
+  Parses SSE data that arrives in pieces from a streaming response.
+
+  `buffer` is the incomplete text left over from the previous piece. Returns the
+  complete events and the new leftover text, which the caller passes back with
+  the next piece.
+  """
+  def run(buffer, data) when is_binary(buffer) and is_binary(data) do
+    {complete_blocks, [rest]} =
+      ~r/\r?\n\r?\n/
+      |> Regex.split(buffer <> data)
+      |> Enum.split(-1)
+
+    events =
+      complete_blocks
+      |> Enum.map(&parse_event/1)
+      |> Enum.reject(&(&1.data == ""))
+
+    {events, rest}
+  end
+
   defp parse_event(event_block) do
     event_block
     |> String.split(~r/\r?\n/)
