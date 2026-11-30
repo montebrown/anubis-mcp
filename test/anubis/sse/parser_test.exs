@@ -142,4 +142,59 @@ defmodule Anubis.SSE.ParserTest do
       assert Enum.at(events, 3).event == "message"
     end
   end
+
+  describe "run/2 with streamed pieces" do
+    test "buffers an event split in the middle of its JSON" do
+      json = tools_list_json()
+      sse = "event: message\ndata: " <> json <> "\n\n"
+      split_at = div(byte_size(sse), 2)
+      <<first::binary-size(split_at), second::binary>> = sse
+
+      assert {[], ^first} = Parser.run("", first)
+      assert {[event], ""} = Parser.run(first, second)
+
+      assert event.event == "message"
+      assert event.data == json
+      assert {:ok, %{"result" => %{"tools" => [_, _, _]}}} = JSON.decode(event.data)
+    end
+
+    test "handles a separator split across pieces" do
+      assert {[], rest} = Parser.run("", "data: a\r\n\r")
+      assert {[a, b], ""} = Parser.run(rest, "\ndata: b\n\n")
+
+      assert a.data == "a"
+      assert b.data == "b"
+    end
+
+    test "returns complete events and keeps a trailing partial event" do
+      piece = "data: one\n\nevent: message\ndata: two\n\ndata: {\"par"
+
+      assert {[one, two], "data: {\"par"} = Parser.run("", piece)
+      assert one.data == "one"
+      assert two.data == "two"
+    end
+  end
+
+  defp tools_list_json do
+    tools =
+      for name <- ["browser_navigate", "browser_click", "browser_type"] do
+        %{
+          "name" => name,
+          "description" => "Performs #{name} in the current page",
+          "inputSchema" => %{
+            "type" => "object",
+            "properties" => %{
+              "url" => %{"type" => "string", "description" => "The URL to navigate to"},
+              "element" => %{"type" => "string", "description" => "Human-readable element description"},
+              "ref" => %{"type" => "string", "description" => "Exact target element reference"},
+              "text" => %{"type" => "string", "description" => "Text to type into the element"}
+            },
+            "required" => ["element", "ref"],
+            "additionalProperties" => false
+          }
+        }
+      end
+
+    JSON.encode!(%{"jsonrpc" => "2.0", "id" => "req_1", "result" => %{"tools" => tools}})
+  end
 end
